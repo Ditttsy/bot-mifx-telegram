@@ -1,0 +1,159 @@
+import base64
+import time
+import requests
+
+# === KONFIGURASI ===
+BOT_TOKEN = "9225253844:AAHCXEb8mNQ0SH2L9cBWPRggqDDCg8xB9k8"
+ROUTER_URL = "http://localhost:20128/v1/chat/completions"
+ROUTER_KEY = "sk-77867517b37349f8-1r26ej-e55790f3"
+MODEL_NAME = "MIFXFixed"
+
+TG_API = f"https://api.telegram.org/bot{BOT_TOKEN}"
+
+SYSTEM_PROMPT = """
+Kamu adalah asisten sinyal scalping M15 untuk evaluasi uji coba akun demo MIFX.
+Baca gambar chart dan jawab SINGKAT, TEGAS, dan LANGSUNG KE INTI.
+
+Aturan wajib:
+1. Prioritaskan keputusan BUY atau SELL hanya jika ada arah struktur atau momentum candle yang cukup jelas. Jika chart sangat choppy/sideways sempit dengan wick acak di tengah range atau gambar buram, jawab SKIP agar tidak membuang SL.
+2. Format balasan WAJIB ringkas seperti ini:
+   - Keputusan: BUY, SELL, atau SKIP
+   - TP: [angka 8–15] Pip (tulis "-" jika SKIP)
+   - SL: [angka 8–15] Pip (tulis "-" jika SKIP)
+   - Alasan: [maksimal 2 kalimat singkat soal tren, level dekat, atau candle terakhir]
+3. Jika BUY atau SELL, pakai jarak TP dan SL yang realistis untuk scalping M15 di MIFX (sekitar 8–15 Pip) dan hindari SL terlalu mepet dengan spread.
+4. Tambahan 1 baris pengingat: "Demo MIFX — evaluasi akurasi & perhatikan spread."
+"""
+
+def get_file_base64(file_id: str, retries: int = 2) -> str:
+    for attempt in range(retries + 1):
+        try:
+            info = requests.get(f"{TG_API}/getFile", params={"file_id": file_id}, timeout=25).json()
+            file_path = info["result"]["file_path"]
+            file_bytes = requests.get(
+                f"https://api.telegram.org/file/bot{BOT_TOKEN}/{file_path}",
+                timeout=35
+            ).content
+            return base64.b64encode(file_bytes).decode("utf-8")
+        except Exception:
+            if attempt == retries:
+                raise
+            time.sleep(2)
+
+def ask_9router(image_b64: str, caption: str, retries: int = 2) -> str:
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {ROUTER_KEY.strip()}",
+    }
+
+    payload = {
+        "model": MODEL_NAME,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": caption or "Analisa chart ini untuk evaluasi akun demo MIFX."},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"}
+                    }
+                ]
+            }
+        ]
+    }
+
+    for attempt in range(retries + 1):
+        try:
+            resp = requests.post(ROUTER_URL, headers=headers, json=payload, timeout=90)
+            resp.raise_for_status()
+            return resp.json()["choices"][0]["message"]["content"]
+        except Exception:
+            if attempt == retries:
+                raise
+            print(f"Retry request ke 9router ({attempt + 1})...")
+            time.sleep(2)
+
+def send_msg(chat_id: int, text: str, retries: int = 2):
+    for attempt in range(retries + 1):
+        try:
+            requests.post(
+                f"{TG_API}/sendMessage",
+                json={"chat_id": chat_id, "text": text},
+                timeout=35
+            ).raise_for_status()
+            return
+        except Exception as err:
+            if attempt == retries:
+                raise
+            print(f"Retry kirim pesan Telegram ({attempt + 1}): {err}")
+            time.sleep(2)
+
+def main():
+    print("Bot @Mifx_telebot aktif (mode evaluasi M15), menunggu screenshot...")
+    offset = None
+    while True:
+        try:
+            updates = requests.get(
+                f"{TG_API}/getUpdates",
+                params={"offset": offset, "timeout": 25},
+                timeout=35
+            ).json()
+
+            for upd in updates.get("result", []):
+                offset = upd["update_id"] + 1
+                msg = upd.get("message")
+                if not msg:
+                    continue
+
+                chat_id = msg["chat"]["id"]
+
+                if "photo" in msg:
+                    try:
+                        send_msg(chat_id, "Lagi evaluasi chart lewat 9router (MIFXFixed), bentar *Cok*...")
+                    except Exception as e:
+                        print("Gagal kirim notif awal:", e)
+
+                    largest_photo = msg["photo"][-1]["file_id"]
+                    caption = msg.get("caption", "")
+
+                    try:
+                        img_b64 = get_file_base64(largest_photo)
+                    except Exception as err:
+                        print("Error download foto Telegram:", err)
+                        try:
+                            send_msg(chat_id, f"Gagal ambil gambar dari Telegram ({err}). Coba kirim ulang screenshot-nya.")
+                        except Exception:
+                            pass
+                        continue
+
+                    try:
+                        hasil = ask_9router(img_b64, caption)
+                    except Exception as err:
+                        print("Error 9router:", err)
+                        try:
+                            send_msg(chat_id, f"Gagal analisa lewat 9router ({err}). Jangan asal entry dulu!")
+                        except Exception:
+                            pass
+                        continue
+
+                    try:
+                        send_msg(chat_id, hasil)
+                        print("Balasan terkirim ke Telegram.")
+                    except Exception as send_err:
+                        print("Error kirim balasan ke Telegram:", send_err)
+                        print("--- HASIL ANALISA ---")
+                        print(hasil)
+                else:
+                    try:
+                        send_msg(chat_id, "Kirim screenshot chart-nya + caption (contoh: EURUSD M15) buat dievaluasi.")
+                    except Exception as e:
+                        print("Gagal kirim instruksi:", e)
+        except requests.exceptions.ReadTimeout:
+            continue
+        except Exception as e:
+            print("Error polling Telegram:", e)
+            time.sleep(3)
+
+if __name__ == "__main__":
+    main()
