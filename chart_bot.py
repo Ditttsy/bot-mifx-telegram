@@ -3,7 +3,7 @@ import time
 import requests
 
 # === KONFIGURASI ===
-BOT_TOKEN = "9225253844:AAHCXEb8mNQ0SH2L9cBWPRggqDDCg8xB9k8"
+BOT_TOKEN = "9225253844:AAGx-Q_SBMoCKSUztWHeGH0pfyi6FdHHMYM"
 ROUTER_URL = "http://localhost:20128/v1/chat/completions"
 ROUTER_KEY = "sk-77867517b37349f8-1r26ej-e55790f3"
 MODEL_NAME = "MIFXFixed"
