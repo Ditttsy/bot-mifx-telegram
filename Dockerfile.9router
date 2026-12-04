@@ -1,5 +1,6 @@
 # Dockerfile untuk service 9router di Railway (project yang sama dengan bot).
-FROM node:20-slim
+FROM node:20
 RUN npm i -g 9router@latest --allow-scripts=9router
+RUN npm i -g better-sqlite3
 EXPOSE 20128
 CMD ["9router", "-n", "--skip-update", "-l"]
