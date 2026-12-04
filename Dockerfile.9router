@@ -1,6 +1,5 @@
 # Dockerfile untuk service 9router di Railway (project yang sama dengan bot).
-# Sesuaikan perintah install/start kalau cara install 9router di laptop beda.
 FROM node:20-slim
 RUN npm i -g 9router@latest --allow-scripts=9router
 EXPOSE 20128
-CMD ["9router"]
+CMD ["9router", "-n", "--skip-update", "-l"]
