@@ -1,12 +1,19 @@
 import base64
+import os
 import time
+
 import requests
 
-# === KONFIGURASI ===
-BOT_TOKEN = "9225253844:AAGx-Q_SBMoCKSUztWHeGH0pfyi6FdHHMYM"
-ROUTER_URL = "http://localhost:20128/v1/chat/completions"
-ROUTER_KEY = "sk-77867517b37349f8-1r26ej-e55790f3"
-MODEL_NAME = "MIFXFixed"
+# === KONFIGURASI (semua secret dari environment variable, JANGAN tulis di kode) ===
+BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
+ROUTER_KEY = os.environ["ROUTER_KEY"]
+# Di Railway isi ROUTER_URL dengan alamat internal 9router, contoh:
+# http://9router.railway.internal:20128/v1/chat/completions
+# Default localhost hanya untuk tes lokal di laptop.
+ROUTER_URL = os.environ.get(
+    "ROUTER_URL", "http://localhost:20128/v1/chat/completions"
+)
+MODEL_NAME = os.environ.get("MODEL_NAME", "MIFXFixed")
 
 TG_API = f"https://api.telegram.org/bot{BOT_TOKEN}"
 
@@ -25,14 +32,17 @@ Aturan wajib:
 4. Tambahan 1 baris pengingat: "Demo MIFX — evaluasi akurasi & perhatikan spread."
 """
 
+
 def get_file_base64(file_id: str, retries: int = 2) -> str:
     for attempt in range(retries + 1):
         try:
-            info = requests.get(f"{TG_API}/getFile", params={"file_id": file_id}, timeout=25).json()
+            info = requests.get(
+                f"{TG_API}/getFile", params={"file_id": file_id}, timeout=25
+            ).json()
             file_path = info["result"]["file_path"]
             file_bytes = requests.get(
                 f"https://api.telegram.org/file/bot{BOT_TOKEN}/{file_path}",
-                timeout=35
+                timeout=35,
             ).content
             return base64.b64encode(file_bytes).decode("utf-8")
         except Exception:
@@ -40,12 +50,12 @@ def get_file_base64(file_id: str, retries: int = 2) -> str:
                 raise
             time.sleep(2)
 
+
 def ask_9router(image_b64: str, caption: str, retries: int = 2) -> str:
     headers = {
         "Content-Type": "application/json",
         "Authorization": f"Bearer {ROUTER_KEY.strip()}",
     }
-
     payload = {
         "model": MODEL_NAME,
         "messages": [
@@ -53,16 +63,21 @@ def ask_9router(image_b64: str, caption: str, retries: int = 2) -> str:
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": caption or "Analisa chart ini untuk evaluasi akun demo MIFX."},
+                    {
+                        "type": "text",
+                        "text": caption
+                        or "Analisa chart ini untuk evaluasi akun demo MIFX.",
+                    },
                     {
                         "type": "image_url",
-                        "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"}
-                    }
-                ]
-            }
-        ]
+                        "image_url": {
+                            "url": f"data:image/jpeg;base64,{image_b64}"
+                        },
+                    },
+                ],
+            },
+        ],
     }
-
     for attempt in range(retries + 1):
         try:
             resp = requests.post(ROUTER_URL, headers=headers, json=payload, timeout=90)
@@ -74,13 +89,14 @@ def ask_9router(image_b64: str, caption: str, retries: int = 2) -> str:
             print(f"Retry request ke 9router ({attempt + 1})...")
             time.sleep(2)
 
+
 def send_msg(chat_id: int, text: str, retries: int = 2):
     for attempt in range(retries + 1):
         try:
             requests.post(
                 f"{TG_API}/sendMessage",
                 json={"chat_id": chat_id, "text": text},
-                timeout=35
+                timeout=35,
             ).raise_for_status()
             return
         except Exception as err:
@@ -88,6 +104,7 @@ def send_msg(chat_id: int, text: str, retries: int = 2):
                 raise
             print(f"Retry kirim pesan Telegram ({attempt + 1}): {err}")
             time.sleep(2)
+
 
 def main():
     print("Bot @Mifx_telebot aktif (mode evaluasi M15), menunggu screenshot...")
@@ -97,46 +114,48 @@ def main():
             updates = requests.get(
                 f"{TG_API}/getUpdates",
                 params={"offset": offset, "timeout": 25},
-                timeout=35
+                timeout=35,
             ).json()
-
             for upd in updates.get("result", []):
                 offset = upd["update_id"] + 1
                 msg = upd.get("message")
                 if not msg:
                     continue
-
                 chat_id = msg["chat"]["id"]
-
                 if "photo" in msg:
                     try:
-                        send_msg(chat_id, "Lagi evaluasi chart lewat 9router (MIFXFixed), bentar *Cok*...")
+                        send_msg(
+                            chat_id,
+                            "Lagi evaluasi chart lewat 9router (MIFXFixed), bentar *Cok*...",
+                        )
                     except Exception as e:
                         print("Gagal kirim notif awal:", e)
-
                     largest_photo = msg["photo"][-1]["file_id"]
                     caption = msg.get("caption", "")
-
                     try:
                         img_b64 = get_file_base64(largest_photo)
                     except Exception as err:
                         print("Error download foto Telegram:", err)
                         try:
-                            send_msg(chat_id, f"Gagal ambil gambar dari Telegram ({err}). Coba kirim ulang screenshot-nya.")
+                            send_msg(
+                                chat_id,
+                                f"Gagal ambil gambar dari Telegram ({err}). Coba kirim ulang screenshot-nya.",
+                            )
                         except Exception:
                             pass
                         continue
-
                     try:
                         hasil = ask_9router(img_b64, caption)
                     except Exception as err:
                         print("Error 9router:", err)
                         try:
-                            send_msg(chat_id, f"Gagal analisa lewat 9router ({err}). Jangan asal entry dulu!")
+                            send_msg(
+                                chat_id,
+                                f"Gagal analisa lewat 9router ({err}). Jangan asal entry dulu!",
+                            )
                         except Exception:
                             pass
                         continue
-
                     try:
                         send_msg(chat_id, hasil)
                         print("Balasan terkirim ke Telegram.")
@@ -146,7 +165,10 @@ def main():
                         print(hasil)
                 else:
                     try:
-                        send_msg(chat_id, "Kirim screenshot chart-nya + caption (contoh: EURUSD M15) buat dievaluasi.")
+                        send_msg(
+                            chat_id,
+                            "Kirim screenshot chart-nya + caption (contoh: EURUSD M15) buat dievaluasi.",
+                        )
                     except Exception as e:
                         print("Gagal kirim instruksi:", e)
         except requests.exceptions.ReadTimeout:
@@ -154,6 +176,7 @@ def main():
         except Exception as e:
             print("Error polling Telegram:", e)
             time.sleep(3)
+
 
 if __name__ == "__main__":
     main()
