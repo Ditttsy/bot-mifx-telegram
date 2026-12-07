@@ -2,6 +2,10 @@
 FROM node:20
 RUN npm i -g 9router@latest --allow-scripts=9router
 RUN npm i -g better-sqlite3
+# wreq-js: modul opsional yg dibutuhkan 9router buat manggil OpenCode free tier (oc/*).
+# Tanpa ini request ke oc/mimo-v2.6-flash-free gagal 502 "wreq-js unavailable".
+RUN npm i -g wreq-js
+ENV NODE_PATH=/usr/local/lib/node_modules
 ENV INITIAL_PASSWORD=123456
 EXPOSE 20128
 CMD ["9router", "-n", "--skip-update", "-l"]
