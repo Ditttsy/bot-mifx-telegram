@@ -1,1 +1,1 @@
-web: python bot.py
+web: python chart_bot.py
