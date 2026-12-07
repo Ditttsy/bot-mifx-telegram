@@ -1,4 +1,5 @@
 import base64
+import json
 import os
 import time
 
@@ -17,8 +18,7 @@ MODEL_NAME = os.environ.get("MODEL_NAME", "MIFXFixed")
 
 TG_API = f"https://api.telegram.org/bot{BOT_TOKEN}"
 
-SYSTEM_PROMPT = """
-Kamu adalah asisten sinyal scalping M15 untuk evaluasi uji coba akun demo MIFX.
+SYSTEM_PROMPT = """Kamu adalah asisten sinyal scalping M15 untuk evaluasi uji coba akun demo MIFX.
 Baca gambar chart dan jawab SINGKAT, TEGAS, dan LANGSUNG KE INTI.
 
 Aturan wajib:
@@ -51,6 +51,49 @@ def get_file_base64(file_id: str, retries: int = 2) -> str:
             time.sleep(2)
 
 
+def _extract_content(resp) -> str:
+    """Ambil isi balasan model dari response 9router.
+
+    Normalnya response itu 1 objek JSON. Tapi beberapa model/provider
+    (terutama reasoning model lewat OpenRouter) bisa balikin format
+    streaming (SSE) atau JSON + data tambahan, yang bikin resp.json()
+    gagal dengan error 'Extra data'. Fungsi ini coba semua bentuk itu.
+    """
+    text = resp.text or ""
+    # 1. JSON biasa
+    try:
+        data = json.loads(text)
+        return data["choices"][0]["message"]["content"]
+    except Exception:
+        pass
+    # 2. JSON + data tambahan: ambil objek JSON pertama saja
+    try:
+        decoder = json.JSONDecoder()
+        data, _ = decoder.raw_decode(text.strip())
+        return data["choices"][0]["message"]["content"]
+    except Exception:
+        pass
+    # 3. SSE stream: gabungin semua potongan delta content
+    parts = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line.startswith("data:"):
+            continue
+        payload = line[5:].strip()
+        if not payload or payload == "[DONE]":
+            continue
+        try:
+            chunk = json.loads(payload)
+        except Exception:
+            continue
+        delta = (chunk.get("choices") or [{}])[0].get("delta") or {}
+        if delta.get("content"):
+            parts.append(delta["content"])
+    if parts:
+        return "".join(parts)
+    raise ValueError(f"Response 9router tidak bisa dibaca (awal: {text[:200]!r})")
+
+
 def ask_9router(image_b64: str, caption: str, retries: int = 2) -> str:
     headers = {
         "Content-Type": "application/json",
@@ -58,6 +101,7 @@ def ask_9router(image_b64: str, caption: str, retries: int = 2) -> str:
     }
     payload = {
         "model": MODEL_NAME,
+        "stream": False,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {
@@ -82,7 +126,7 @@ def ask_9router(image_b64: str, caption: str, retries: int = 2) -> str:
         try:
             resp = requests.post(ROUTER_URL, headers=headers, json=payload, timeout=90)
             resp.raise_for_status()
-            return resp.json()["choices"][0]["message"]["content"]
+            return _extract_content(resp)
         except Exception:
             if attempt == retries:
                 raise
