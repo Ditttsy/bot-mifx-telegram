@@ -1,7 +1,10 @@
 import base64
 import json
 import os
+import re
 import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -17,25 +20,72 @@ ROUTER_URL = os.environ.get(
 MODEL_NAME = os.environ.get("MODEL_NAME", "MIFXFixed")
 
 TG_API = f"https://api.telegram.org/bot{BOT_TOKEN}"
+WIB = ZoneInfo("Asia/Jakarta")
 
-SYSTEM_PROMPT = """Kamu adalah asisten sinyal scalping M15 untuk evaluasi uji coba akun demo MIFX.
-Baca gambar chart dan jawab SINGKAT, TEGAS, dan LANGSUNG KE INTI.
+# Album Telegram datang sebagai beberapa pesan terpisah dengan media_group_id
+# yang sama. Bot menunggu sebentar sampai albumnya lengkap (2 foto:
+# 1H lalu 15M) sebelum menganalisa, supaya tidak menjawab dua kali.
+ALBUM_QUIET_SECONDS = 2.0
+ALBUM_TIMEOUT_SECONDS = 10.0
 
-Cara membaca chart (lakukan dalam hati sebelum memutuskan):
-1. Arah tren: higher high/higher low (naik), lower high/lower low (turun), atau datar.
-2. Posisi harga terhadap level terdekat: dekat support, dekat resistance, atau di tengah range.
-3. Momentum candle terakhir: bodi kuat searah tren, atau wick acak tanpa arah.
+SYSTEM_PROMPT = """Kamu adalah asisten sinyal scalping untuk evaluasi uji coba akun demo MIFX.
+Pengguna trading/eksekusi di timeframe 15M. Timeframe 1H hanya untuk analisa
+arah (bias) dan level penting, BUKAN untuk entry.
 
-Aturan wajib:
-1. Ambil BUY atau SELL jika ada bias arah, walau tidak sempurna — cukup ada tren atau pantulan/penolakan di level terdekat dengan momentum searah. SKIP HANYA jika benar-benar tidak ada bias arah sama sekali (misal harga di tengah range tanpa momentum, chart sangat choppy, atau gambar buram/tidak terbaca).
-2. Jangan SKIP hanya karena chart terlihat sideways — kalau harga mantul dari support dengan momentum naik, itu BUY; kalau tertolak dari resistance dengan momentum turun, itu SELL.
-3. Format balasan WAJIB ringkas seperti ini:
-   - Keputusan: BUY, SELL, atau SKIP
-   - TP: [angka 8–15] Pip (tulis "-" jika SKIP)
-   - SL: [angka 8–15] Pip (tulis "-" jika SKIP)
-   - Alasan: [maksimal 2 kalimat singkat soal tren, level dekat, atau candle terakhir]
-4. Jika BUY atau SELL, pakai jarak TP dan SL yang realistis untuk scalping M15 di MIFX (sekitar 8–15 Pip) dan hindari SL terlalu mepet dengan spread.
-5. Tambahan 1 baris pengingat: "Demo MIFX — evaluasi akurasi & perhatikan spread."
+Kamu menerima DUA gambar berurutan:
+- Gambar 1: chart timeframe 1H (analisa arah/bias).
+- Gambar 2: chart timeframe 15M (timing entry).
+Kalau label timeframe di gambar terlihat dan bertentangan dengan urutan itu,
+percaya label di gambar. Kalau salah satu gambar tidak terbaca, bukan chart
+pair yang sama, atau timeframe-nya tidak sesuai, langsung SKIP dan jelaskan.
+
+LANGKAH 1 — BIAS DARI 1H:
+Baca struktur 1H: higher high/higher low (tren naik), lower high/lower low
+(tren turun), atau sideways dalam range. Tandai support/resistance besar
+terdekat. Tentukan bias: hanya cari BUY (tren naik), hanya cari SELL
+(tren turun), atau netral-range (sideways: entry hanya boleh mantul dari
+tepi bawah range atau tertolak dari tepi atas range).
+
+LANGKAH 2 — ENTRY DI 15M, HANYA SEARAH BIAS 1H:
+Cari setup entry di 15M yang searah bias 1H. Sinyal 15M yang melawan tren
+1H = SKIP, jangan dilawan. Kalau 1H sideways dan harga di tengah range
+= SKIP.
+
+LANGKAH 3 — SKORING 5 KRITERIA (masing-masing 1 poin):
+1. Arah 1H jelas: tren searah sinyal, atau harga di tepi range sideways.
+2. Lokasi 15M di support/resistance yang relevan, bukan di tengah range.
+3. Ada candle konfirmasi 15M yang sudah close: engulfing, pin bar/ekor
+   penolakan, atau break lalu retest level. Candle terakhir yang masih
+   berjalan tanpa konfirmasi tidak dihitung.
+4. Momentum 15M searah sinyal: body candle kuat dan struktur kecil
+   (HH/HL untuk BUY, LH/LL untuk SELL) mendukung.
+5. Ruang target cukup: TP ke level berikutnya minimal 1,2x jarak SL.
+   SL ditaruh di luar ekor/level invalidasi ditambah buffer spread,
+   bukan angka asal.
+
+ATURAN KEPUTUSAN:
+- BUY/SELL HANYA jika skor >= 4/5 DAN kriteria 5 terpenuhi (RR >= 1,2).
+  Selain itu SKIP. SKIP itu keputusan yang sah dan sering benar; jangan
+  memaksa entry hanya karena ada sedikit bias arah.
+- SL realistis scalping 15M: 8-18 Pip. TP: 10-25 Pip mengikuti level
+  berikutnya. Kalau struktur memaksa SL di luar rentang itu, SKIP.
+- Jangan mengarang angka harga. Tulis harga entry/TP/SL/invalidasi hanya
+  kalau skala harga di chart terbaca jelas; kalau tidak, tulis
+  "tidak terbaca" dan pakai jarak Pip saja.
+- Sinyal basi: ingatkan jangan entry kalau harga sudah bergerak lebih
+  dari 3 Pip dari zona entry atau candle konfirmasinya sudah lewat
+  lebih dari 1 candle 15M.
+
+FORMAT BALASAN WAJIB (ringkas, persis urutan ini):
+Bias 1H: [NAIK/TURUN/SIDEWAYS] — [1 kalimat: struktur + level terdekat]
+Skor: [x]/5
+Keputusan: [BUY/SELL/SKIP]
+Entry: [zona/harga entry, atau "-" jika SKIP]
+TP: [angka] Pip [harga jika terbaca, atau "-" jika SKIP]
+SL: [angka] Pip [harga jika terbaca, atau "-" jika SKIP]
+Invalidasi: [kondisi yang membatalkan sinyal, atau "-" jika SKIP]
+Alasan: [maksimal 2 kalimat; kalau SKIP, sebut kriteria yang gagal]
+Demo MIFX — evaluasi akurasi & perhatikan spread.
 """
 
 
@@ -100,37 +150,51 @@ def _extract_content(resp) -> str:
     raise ValueError(f"Response 9router tidak bisa dibaca (awal: {text[:200]!r})")
 
 
-def ask_9router(image_b64: str, caption: str, retries: int = 2) -> str:
+def build_payload(images_b64, caption: str) -> dict:
+    """Susun payload 9router: gambar 1 = 1H, gambar 2 = 15M."""
+    content = [
+        {
+            "type": "text",
+            "text": (
+                (caption.strip() + "\n" if caption and caption.strip() else "")
+                + "Analisa dua chart ini untuk evaluasi akun demo MIFX. "
+                "Gambar 1 timeframe 1H untuk bias arah, gambar 2 timeframe "
+                "15M untuk entry."
+            ),
+        },
+        {"type": "text", "text": "Gambar 1 — timeframe 1H:"},
+        {
+            "type": "image_url",
+            "image_url": {"url": f"data:image/jpeg;base64,{images_b64[0]}"},
+        },
+        {"type": "text", "text": "Gambar 2 — timeframe 15M:"},
+        {
+            "type": "image_url",
+            "image_url": {"url": f"data:image/jpeg;base64,{images_b64[1]}"},
+        },
+    ]
+    return {
+        "model": MODEL_NAME,
+        "stream": False,
+        # Rendah supaya jawaban konsisten, tidak ngarang-ngarang.
+        "temperature": 0.2,
+        "max_tokens": 700,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": content},
+        ],
+    }
+
+
+def ask_9router(images_b64, caption: str, retries: int = 2) -> str:
     headers = {
         "Content-Type": "application/json",
         "Authorization": f"Bearer {ROUTER_KEY.strip()}",
     }
-    payload = {
-        "model": MODEL_NAME,
-        "stream": False,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "text",
-                        "text": caption
-                        or "Analisa chart ini untuk evaluasi akun demo MIFX.",
-                    },
-                    {
-                        "type": "image_url",
-                        "image_url": {
-                            "url": f"data:image/jpeg;base64,{image_b64}"
-                        },
-                    },
-                ],
-            },
-        ],
-    }
+    payload = build_payload(images_b64, caption)
     for attempt in range(retries + 1):
         try:
-            resp = requests.post(ROUTER_URL, headers=headers, json=payload, timeout=90)
+            resp = requests.post(ROUTER_URL, headers=headers, json=payload, timeout=120)
             resp.raise_for_status()
             return _extract_content(resp)
         except Exception:
@@ -156,72 +220,185 @@ def send_msg(chat_id: int, text: str, retries: int = 2):
             time.sleep(2)
 
 
+class AlbumBuffer:
+    """Kumpulin foto album Telegram sampai lengkap 2 foto (1H + 15M)."""
+
+    def __init__(self):
+        self.pending = {}
+
+    def add(self, chat_id, media_group_id, update_id, file_id, caption, now):
+        key = (chat_id, media_group_id)
+        album = self.pending.setdefault(
+            key,
+            {"photos": [], "caption": "", "first_seen": now, "last_seen": now},
+        )
+        album["photos"].append((update_id, file_id))
+        if caption:
+            album["caption"] = caption
+        album["last_seen"] = now
+        return album
+
+    def flush_due(self, now):
+        """Balikin daftar album yang siap diproses / kedaluwarsa.
+
+        Tiap item: (chat_id, photos_urut, caption, status) dengan status
+        "ready" (tepat 2 foto), "too_many" (>2 foto), atau "incomplete"
+        (cuma 1 foto sampai timeout).
+        """
+        due = []
+        for key, album in list(self.pending.items()):
+            count = len(album["photos"])
+            quiet = now - album["last_seen"]
+            age = now - album["first_seen"]
+            if count >= 2 and quiet >= ALBUM_QUIET_SECONDS:
+                status = "ready" if count == 2 else "too_many"
+            elif count == 1 and age >= ALBUM_TIMEOUT_SECONDS:
+                status = "incomplete"
+            else:
+                continue
+            photos = [file_id for _, file_id in sorted(album["photos"])]
+            due.append((key[0], photos, album["caption"], status))
+            del self.pending[key]
+        return due
+
+
+_signal_counter = 0
+
+
+def process_album(chat_id, photo_file_ids, caption):
+    global _signal_counter
+    try:
+        send_msg(chat_id, "Lagi evaluasi chart 1H + 15M lewat 9router (MIFXFixed), bentar *Cok*...")
+    except Exception as e:
+        print("Gagal kirim notif awal:", e)
+    try:
+        images_b64 = [get_file_base64(file_id) for file_id in photo_file_ids]
+    except Exception as err:
+        print("Error download foto Telegram:", err)
+        try:
+            send_msg(chat_id, f"Gagal ambil gambar dari Telegram ({err}). Coba kirim ulang albumnya.")
+        except Exception:
+            pass
+        return
+    try:
+        hasil = ask_9router(images_b64, caption)
+    except Exception as err:
+        print("Error 9router:", err)
+        try:
+            send_msg(chat_id, f"Gagal analisa lewat 9router ({err}). Jangan asal entry dulu!")
+        except Exception:
+            pass
+        return
+    _signal_counter += 1
+    stamp = datetime.now(WIB).strftime("%d %b %H:%M WIB")
+    header = f"[Sinyal #{_signal_counter} • {stamp}]"
+    footer = "Catat hasilnya ya: balas TP / SL / SKIP biar ke-log."
+    # Satu baris log terstruktur di log Railway buat bahan evaluasi.
+    print(f"SIGNAL #{_signal_counter} {stamp} caption={caption!r} hasil={hasil!r}")
+    try:
+        send_msg(chat_id, f"{header}\n{hasil}\n{footer}")
+        print("Balasan terkirim ke Telegram.")
+    except Exception as send_err:
+        print("Error kirim balasan ke Telegram:", send_err)
+        print("--- HASIL ANALISA ---")
+        print(hasil)
+
+
+INSTRUCTION = (
+    "Kirim 2 screenshot dalam 1 album ya: yang pertama chart 1H, "
+    "yang kedua chart 15M, caption nama pair-nya (contoh: XAUUSD). "
+    "1H buat bias arah, 15M buat entry."
+)
+
+RESULT_RE = re.compile(r"^\s*(tp|sl|skip)\b", re.IGNORECASE)
+
+
+def handle_message(msg, update_id, albums: AlbumBuffer, now):
+    chat_id = msg["chat"]["id"]
+    if "photo" in msg:
+        largest_photo = msg["photo"][-1]["file_id"]
+        media_group_id = msg.get("media_group_id")
+        if media_group_id:
+            albums.add(
+                chat_id,
+                media_group_id,
+                update_id,
+                largest_photo,
+                msg.get("caption", ""),
+                now,
+            )
+        else:
+            # Foto tunggal: mode lama sudah diganti album 1H + 15M.
+            try:
+                send_msg(chat_id, INSTRUCTION)
+            except Exception as e:
+                print("Gagal kirim instruksi:", e)
+        return
+    text = (msg.get("text") or "").strip()
+    match = RESULT_RE.match(text)
+    if match:
+        hasil = match.group(1).upper()
+        stamp = datetime.now(WIB).strftime("%d %b %H:%M WIB")
+        print(f"RESULT {stamp} chat={chat_id} hasil={hasil} teks={text!r}")
+        try:
+            send_msg(
+                chat_id,
+                f"Oke, hasil {hasil} kecatat di log bot. "
+                "Tetap lapor ke Gon juga ya buat log observasi demo.",
+            )
+        except Exception as e:
+            print("Gagal kirim konfirmasi hasil:", e)
+        return
+    try:
+        send_msg(chat_id, INSTRUCTION)
+    except Exception as e:
+        print("Gagal kirim instruksi:", e)
+
+
+def flush_albums(albums: AlbumBuffer, now):
+    for chat_id, photos, caption, status in albums.flush_due(now):
+        if status == "ready":
+            process_album(chat_id, photos, caption)
+        elif status == "too_many":
+            try:
+                send_msg(
+                    chat_id,
+                    "Albumnya kebanyakan foto. Kirim tepat 2 ya: 1H dulu, baru 15M.",
+                )
+            except Exception as e:
+                print("Gagal kirim pesan album kebanyakan:", e)
+        else:  # incomplete
+            try:
+                send_msg(
+                    chat_id,
+                    "Albumnya baru masuk 1 foto, jadi belum gua analisa. " + INSTRUCTION,
+                )
+            except Exception as e:
+                print("Gagal kirim pesan album belum lengkap:", e)
+
+
 def main():
-    print("Bot @Mifx_telebot aktif (mode evaluasi M15), menunggu screenshot...")
+    print("Bot @Mifx_telebot aktif (mode evaluasi 1H bias + 15M entry, scoring), menunggu album chart...")
     offset = None
+    albums = AlbumBuffer()
     while True:
         try:
             updates = requests.get(
                 f"{TG_API}/getUpdates",
-                params={"offset": offset, "timeout": 25},
-                timeout=35,
+                # Timeout pendek supaya album yang sudah lengkap cepat
+                # diproses tanpa menunggu polling berikutnya kelamaan.
+                params={"offset": offset, "timeout": 5},
+                timeout=15,
             ).json()
             for upd in updates.get("result", []):
                 offset = upd["update_id"] + 1
                 msg = upd.get("message")
                 if not msg:
                     continue
-                chat_id = msg["chat"]["id"]
-                if "photo" in msg:
-                    try:
-                        send_msg(
-                            chat_id,
-                            "Lagi evaluasi chart lewat 9router (MIFXFixed), bentar *Cok*...",
-                        )
-                    except Exception as e:
-                        print("Gagal kirim notif awal:", e)
-                    largest_photo = msg["photo"][-1]["file_id"]
-                    caption = msg.get("caption", "")
-                    try:
-                        img_b64 = get_file_base64(largest_photo)
-                    except Exception as err:
-                        print("Error download foto Telegram:", err)
-                        try:
-                            send_msg(
-                                chat_id,
-                                f"Gagal ambil gambar dari Telegram ({err}). Coba kirim ulang screenshot-nya.",
-                            )
-                        except Exception:
-                            pass
-                        continue
-                    try:
-                        hasil = ask_9router(img_b64, caption)
-                    except Exception as err:
-                        print("Error 9router:", err)
-                        try:
-                            send_msg(
-                                chat_id,
-                                f"Gagal analisa lewat 9router ({err}). Jangan asal entry dulu!",
-                            )
-                        except Exception:
-                            pass
-                        continue
-                    try:
-                        send_msg(chat_id, hasil)
-                        print("Balasan terkirim ke Telegram.")
-                    except Exception as send_err:
-                        print("Error kirim balasan ke Telegram:", send_err)
-                        print("--- HASIL ANALISA ---")
-                        print(hasil)
-                else:
-                    try:
-                        send_msg(
-                            chat_id,
-                            "Kirim screenshot chart-nya + caption (contoh: EURUSD M15) buat dievaluasi.",
-                        )
-                    except Exception as e:
-                        print("Gagal kirim instruksi:", e)
+                handle_message(msg, upd["update_id"], albums, time.monotonic())
+            flush_albums(albums, time.monotonic())
         except requests.exceptions.ReadTimeout:
+            flush_albums(albums, time.monotonic())
             continue
         except Exception as e:
             print("Error polling Telegram:", e)
