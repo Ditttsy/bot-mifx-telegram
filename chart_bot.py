@@ -93,6 +93,11 @@ ATURAN KEPUTUSAN:
 - SKIP jika skor 0-1/5, bias sideways dan harga di tengah range, atau
   gambar tidak terbaca. SKIP/WATCHLIST itu keputusan yang sah dan sering
   benar; jangan memaksa entry hanya karena ada sedikit bias arah.
+- Rencana tunggu WAJIB diisi untuk WATCHLIST dan juga untuk SKIP selama
+  bias 1H jelas naik/turun: sebut level yang ditunggu (resistance/
+  support/garis hutang), candle konfirmasi yang harus muncul, dan kondisi
+  pembatalnya. Rencana tunggu hanya boleh "-" untuk BUY/SELL, bias
+  sideways tanpa arah jelas, atau gambar tidak terbaca.
 - SL realistis scalping 15M: 8-18 Pip. TP: 10-25 Pip mengikuti level
   berikutnya. Kalau struktur memaksa SL di luar rentang itu, turunkan
   jadi WATCHLIST atau SKIP.
@@ -116,8 +121,9 @@ TP: [angka] Pip [harga jika terbaca; untuk WATCHLIST tulis target
 rencananya; "-" jika SKIP]
 SL: [angka] Pip [harga jika terbaca; untuk WATCHLIST tulis invalidasi
 rencananya; "-" jika SKIP]
-Rencana tunggu: [wajib untuk WATCHLIST: tunggu harga ke level apa +
-candle konfirmasi apa + batal kalau apa; untuk BUY/SELL/SKIP tulis "-"]
+Rencana tunggu: [wajib untuk WATCHLIST dan SKIP berbias jelas: tunggu
+harga ke level apa + candle konfirmasi apa + batal kalau apa; hanya
+"-" untuk BUY/SELL atau bias tidak jelas]
 Invalidasi: [kondisi yang membatalkan sinyal/rencana]
 Alasan: [maksimal 2 kalimat; kalau WATCHLIST/SKIP, sebut kriteria yang gagal]
 Demo MIFX — evaluasi akurasi & perhatikan spread.
