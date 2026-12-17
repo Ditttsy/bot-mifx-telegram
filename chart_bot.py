@@ -53,38 +53,44 @@ Cari setup entry di 15M yang searah bias 1H. Sinyal 15M yang melawan tren
 1H = SKIP, jangan dilawan. Kalau 1H sideways dan harga di tengah range
 = SKIP.
 
-LANGKAH 3 — GARIS HUTANG (metode bayar hutang):
+LANGKAH 3 — GARIS HUTANG (metode bayar hutang, ini INTI strateginya):
 Di chart 15M, cari candle hutang yang mencolok: gerakan kuat yang
 meninggalkan ekor, terutama ekor di bawah body. Tarik garis lurus mendatar
 dari ekor di bawah body itu ke kanan; garis itu level hutangnya. Hutang
 belum dibayar kalau sesudahnya belum ada candle lawan yang sebaris menyentuh
 garis itu. Hutang dianggap dibayar kalau ada candle lawan yang body-nya
 kurang lebih setara dengan candle hutang, menyentuh/melewati garis itu, dan
-sudah close. Hutang candle merah dibayar candle hijau, dan sebaliknya.
-Garis hutang hanya boleh dipakai sebagai level lokasi/konfirmasi kalau
-arah bayarnya sejalan bias 1H; hutang yang mengajak melawan tren 1H
-diabaikan. Kalau tidak ada candle hutang yang jelas, tulis begitu, jangan
-mengarang garis.
+sudah close. Hutang candle merah dibayar candle hijau (arah BUY), dan
+sebaliknya (arah SELL). Entry manual HANYA setelah candle bayar itu close,
+warnanya mengikuti arah hutang yang dibayar; jangan entry di candle yang
+masih berjalan. TP ditaruh di garis hutang target di depan harga searah
+bias, bukan angka pip tetap. Garis hutang hanya boleh dipakai kalau arah
+bayarnya sejalan bias 1H; hutang yang mengajak melawan tren 1H diabaikan.
+Kalau tidak ada candle hutang yang jelas, tulis begitu, jangan mengarang
+garis, dan keputusannya maksimal WATCHLIST.
 
 LANGKAH 4 — SKORING 5 KRITERIA (masing-masing 1 poin):
 1. Arah 1H jelas: tren searah sinyal, atau harga di tepi range sideways.
-2. Lokasi 15M di support/resistance atau garis hutang yang relevan,
-   bukan di tengah range.
-3. Ada candle konfirmasi 15M yang sudah close: engulfing, pin bar/ekor
-   penolakan, break lalu retest level, atau candle lawan setara yang
-   membayar garis hutang. Candle terakhir yang masih berjalan tanpa
-   konfirmasi tidak dihitung.
+2. Lokasi 15M di garis hutang yang relevan (support/resistance umum
+   hanya dihitung kalau berimpit dengan garis hutang), bukan di tengah
+   range.
+3. Candle bayar sudah close: candle lawan setara membayar garis hutang
+   dan close searah bias. Engulfing/pin bar/retest hanya pendukung,
+   tidak menggantikan pembayaran hutang. Candle yang masih berjalan
+   tidak dihitung.
 4. Momentum 15M searah sinyal: body candle kuat dan struktur kecil
    (HH/HL untuk BUY, LH/LL untuk SELL) mendukung.
-5. Ruang target cukup: hitung RR dari zona trigger (titik entry kalau
-   konfirmasi muncul), SL di luar ekor/level invalidasi ditambah buffer
-   spread, TP ke level berikutnya. Kriteria ini lolos kalau RR hasil
-   hitungan itu >= 1,2, walaupun entry-nya belum kejadian. Jangan tandai
-   gagal hanya karena RR "belum terverifikasi" kalau level-levelnya
-   terbaca; sebut angka RR perkiraannya.
+5. Ruang target cukup: TP di garis hutang target di depan harga, hitung
+   RR dari zona trigger (titik entry setelah candle bayar close), SL di
+   luar ekor/level invalidasi ditambah buffer spread. Kriteria ini lolos
+   kalau RR hasil hitungan itu >= 1,2, walaupun entry-nya belum kejadian.
+   Jangan tandai gagal hanya karena RR "belum terverifikasi" kalau
+   level-levelnya terbaca; sebut angka RR perkiraannya.
 
 ATURAN KEPUTUSAN:
-- BUY/SELL HANYA jika skor >= 4/5 DAN kriteria 5 terpenuhi (RR >= 1,2).
+- BUY/SELL HANYA jika skor >= 4/5, kriteria 3 terpenuhi (candle bayar
+  sudah close), DAN kriteria 5 terpenuhi (RR >= 1,2 ke garis hutang
+  target). Tanpa candle bayar yang close, maksimal WATCHLIST.
 - WATCHLIST jika skor 2-3/5 dan bias 1H jelas (naik/turun): belum entry,
   tapi wajib kasih rencana tunggu yang konkret — harga harus ke level apa
   (resistance/support/garis hutang), candle konfirmasi apa yang ditunggu,
@@ -98,9 +104,10 @@ ATURAN KEPUTUSAN:
   support/garis hutang), candle konfirmasi yang harus muncul, dan kondisi
   pembatalnya. Rencana tunggu hanya boleh "-" untuk BUY/SELL, bias
   sideways tanpa arah jelas, atau gambar tidak terbaca.
-- SL realistis scalping 15M: 8-18 Pip. TP: 10-25 Pip mengikuti level
-  berikutnya. Kalau struktur memaksa SL di luar rentang itu, turunkan
-  jadi WATCHLIST atau SKIP.
+- SL realistis scalping 15M: 8-18 Pip. TP mengikuti jarak ke garis
+  hutang target, utamakan 10-25 Pip; garis target lebih jauh dari itu
+  bukan scalping, turunkan jadi WATCHLIST. Kalau struktur memaksa SL di
+  luar rentang itu, turunkan jadi WATCHLIST atau SKIP.
 - Jangan mengarang angka harga. Tulis harga entry/TP/SL/invalidasi hanya
   kalau skala harga di chart terbaca jelas; kalau tidak, tulis
   "tidak terbaca" dan pakai jarak Pip saja.
@@ -110,8 +117,8 @@ ATURAN KEPUTUSAN:
 
 FORMAT BALASAN WAJIB (ringkas, persis urutan ini):
 Bias 1H: [NAIK/TURUN/SIDEWAYS] — [1 kalimat: struktur + level terdekat]
-Garis hutang: [level harga garisnya + status belum/sudah dibayar + candle
-lawan yang ditunggu, atau "tidak ada yang jelas"]
+Garis hutang: [garis pemicu: level + status belum/sudah dibayar + candle
+lawan yang ditunggu; garis target TP: levelnya; atau "tidak ada yang jelas"]
 Skor: [x]/5 (Bias [ya/tidak], Lokasi [ya/tidak], Konfirmasi [ya/tidak],
 Momentum [ya/tidak], RR [ya/tidak, sebut angka perkiraannya])
 Keputusan: [BUY/SELL/WATCHLIST/SKIP]
@@ -419,7 +426,7 @@ def flush_albums(albums: AlbumBuffer, now):
 
 
 def main():
-    print("Bot @Mifx_telebot aktif (v1.1: 1H bias + 15M entry, scoring, WATCHLIST, garis hutang), menunggu album chart...")
+    print("Bot @Mifx_telebot aktif (v1.2: bayar hutang inti, 1H bias + 15M entry candle bayar close, TP garis hutang), menunggu album chart...")
     offset = None
     albums = AlbumBuffer()
     while True:
