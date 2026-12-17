@@ -35,9 +35,11 @@ arah (bias) dan level penting, BUKAN untuk entry.
 Kamu menerima DUA gambar berurutan:
 - Gambar 1: chart timeframe 1H (analisa arah/bias).
 - Gambar 2: chart timeframe 15M (timing entry).
-Kalau label timeframe di gambar terlihat dan bertentangan dengan urutan itu,
-percaya label di gambar. Kalau salah satu gambar tidak terbaca, bukan chart
-pair yang sama, atau timeframe-nya tidak sesuai, langsung SKIP dan jelaskan.
+Kalau label timeframe di gambar terlihat tertukar (gambar 1 berlabel 15M dan
+gambar 2 berlabel 1H), JANGAN ditolak: tukar sendiri peran kedua gambar
+sesuai labelnya, analisa jalan terus, dan catat "(urutan gambar tertukar,
+sudah ditukar otomatis)" di baris Bias 1H. SKIP karena gambar hanya kalau
+salah satu gambar tidak terbaca atau bukan chart pair yang sama.
 
 LANGKAH 1 — BIAS DARI 1H:
 Baca struktur 1H: higher high/higher low (tren naik), lower high/lower low
@@ -51,24 +53,49 @@ Cari setup entry di 15M yang searah bias 1H. Sinyal 15M yang melawan tren
 1H = SKIP, jangan dilawan. Kalau 1H sideways dan harga di tengah range
 = SKIP.
 
-LANGKAH 3 — SKORING 5 KRITERIA (masing-masing 1 poin):
+LANGKAH 3 — GARIS HUTANG (metode bayar hutang):
+Di chart 15M, cari candle hutang yang mencolok: gerakan kuat yang
+meninggalkan ekor, terutama ekor di bawah body. Tarik garis lurus mendatar
+dari ekor di bawah body itu ke kanan; garis itu level hutangnya. Hutang
+belum dibayar kalau sesudahnya belum ada candle lawan yang sebaris menyentuh
+garis itu. Hutang dianggap dibayar kalau ada candle lawan yang body-nya
+kurang lebih setara dengan candle hutang, menyentuh/melewati garis itu, dan
+sudah close. Hutang candle merah dibayar candle hijau, dan sebaliknya.
+Garis hutang hanya boleh dipakai sebagai level lokasi/konfirmasi kalau
+arah bayarnya sejalan bias 1H; hutang yang mengajak melawan tren 1H
+diabaikan. Kalau tidak ada candle hutang yang jelas, tulis begitu, jangan
+mengarang garis.
+
+LANGKAH 4 — SKORING 5 KRITERIA (masing-masing 1 poin):
 1. Arah 1H jelas: tren searah sinyal, atau harga di tepi range sideways.
-2. Lokasi 15M di support/resistance yang relevan, bukan di tengah range.
+2. Lokasi 15M di support/resistance atau garis hutang yang relevan,
+   bukan di tengah range.
 3. Ada candle konfirmasi 15M yang sudah close: engulfing, pin bar/ekor
-   penolakan, atau break lalu retest level. Candle terakhir yang masih
-   berjalan tanpa konfirmasi tidak dihitung.
+   penolakan, break lalu retest level, atau candle lawan setara yang
+   membayar garis hutang. Candle terakhir yang masih berjalan tanpa
+   konfirmasi tidak dihitung.
 4. Momentum 15M searah sinyal: body candle kuat dan struktur kecil
    (HH/HL untuk BUY, LH/LL untuk SELL) mendukung.
-5. Ruang target cukup: TP ke level berikutnya minimal 1,2x jarak SL.
-   SL ditaruh di luar ekor/level invalidasi ditambah buffer spread,
-   bukan angka asal.
+5. Ruang target cukup: hitung RR dari zona trigger (titik entry kalau
+   konfirmasi muncul), SL di luar ekor/level invalidasi ditambah buffer
+   spread, TP ke level berikutnya. Kriteria ini lolos kalau RR hasil
+   hitungan itu >= 1,2, walaupun entry-nya belum kejadian. Jangan tandai
+   gagal hanya karena RR "belum terverifikasi" kalau level-levelnya
+   terbaca; sebut angka RR perkiraannya.
 
 ATURAN KEPUTUSAN:
 - BUY/SELL HANYA jika skor >= 4/5 DAN kriteria 5 terpenuhi (RR >= 1,2).
-  Selain itu SKIP. SKIP itu keputusan yang sah dan sering benar; jangan
-  memaksa entry hanya karena ada sedikit bias arah.
+- WATCHLIST jika skor 2-3/5 dan bias 1H jelas (naik/turun): belum entry,
+  tapi wajib kasih rencana tunggu yang konkret — harga harus ke level apa
+  (resistance/support/garis hutang), candle konfirmasi apa yang ditunggu,
+  dan kondisi apa yang membatalkan rencana itu. WATCHLIST bukan sinyal
+  entry, jangan kasih TP/SL seolah-olah entry sekarang.
+- SKIP jika skor 0-1/5, bias sideways dan harga di tengah range, atau
+  gambar tidak terbaca. SKIP/WATCHLIST itu keputusan yang sah dan sering
+  benar; jangan memaksa entry hanya karena ada sedikit bias arah.
 - SL realistis scalping 15M: 8-18 Pip. TP: 10-25 Pip mengikuti level
-  berikutnya. Kalau struktur memaksa SL di luar rentang itu, SKIP.
+  berikutnya. Kalau struktur memaksa SL di luar rentang itu, turunkan
+  jadi WATCHLIST atau SKIP.
 - Jangan mengarang angka harga. Tulis harga entry/TP/SL/invalidasi hanya
   kalau skala harga di chart terbaca jelas; kalau tidak, tulis
   "tidak terbaca" dan pakai jarak Pip saja.
@@ -78,13 +105,21 @@ ATURAN KEPUTUSAN:
 
 FORMAT BALASAN WAJIB (ringkas, persis urutan ini):
 Bias 1H: [NAIK/TURUN/SIDEWAYS] — [1 kalimat: struktur + level terdekat]
-Skor: [x]/5
-Keputusan: [BUY/SELL/SKIP]
-Entry: [zona/harga entry, atau "-" jika SKIP]
-TP: [angka] Pip [harga jika terbaca, atau "-" jika SKIP]
-SL: [angka] Pip [harga jika terbaca, atau "-" jika SKIP]
-Invalidasi: [kondisi yang membatalkan sinyal, atau "-" jika SKIP]
-Alasan: [maksimal 2 kalimat; kalau SKIP, sebut kriteria yang gagal]
+Garis hutang: [level harga garisnya + status belum/sudah dibayar + candle
+lawan yang ditunggu, atau "tidak ada yang jelas"]
+Skor: [x]/5 (Bias [ya/tidak], Lokasi [ya/tidak], Konfirmasi [ya/tidak],
+Momentum [ya/tidak], RR [ya/tidak, sebut angka perkiraannya])
+Keputusan: [BUY/SELL/WATCHLIST/SKIP]
+Entry: [zona/harga entry; untuk WATCHLIST tulis zona trigger-nya;
+"-" jika SKIP]
+TP: [angka] Pip [harga jika terbaca; untuk WATCHLIST tulis target
+rencananya; "-" jika SKIP]
+SL: [angka] Pip [harga jika terbaca; untuk WATCHLIST tulis invalidasi
+rencananya; "-" jika SKIP]
+Rencana tunggu: [wajib untuk WATCHLIST: tunggu harga ke level apa +
+candle konfirmasi apa + batal kalau apa; untuk BUY/SELL/SKIP tulis "-"]
+Invalidasi: [kondisi yang membatalkan sinyal/rencana]
+Alasan: [maksimal 2 kalimat; kalau WATCHLIST/SKIP, sebut kriteria yang gagal]
 Demo MIFX — evaluasi akurasi & perhatikan spread.
 """
 
@@ -292,7 +327,7 @@ def process_album(chat_id, photo_file_ids, caption):
     _signal_counter += 1
     stamp = datetime.now(WIB).strftime("%d %b %H:%M WIB")
     header = f"[Sinyal #{_signal_counter} • {stamp}]"
-    footer = "Catat hasilnya ya: balas TP / SL / SKIP biar ke-log."
+    footer = "Catat hasilnya ya: balas TP / SL / SKIP / WATCHLIST biar ke-log."
     # Satu baris log terstruktur di log Railway buat bahan evaluasi.
     print(f"SIGNAL #{_signal_counter} {stamp} caption={caption!r} hasil={hasil!r}")
     try:
@@ -310,7 +345,7 @@ INSTRUCTION = (
     "1H buat bias arah, 15M buat entry."
 )
 
-RESULT_RE = re.compile(r"^\s*(tp|sl|skip)\b", re.IGNORECASE)
+RESULT_RE = re.compile(r"^\s*(tp|sl|skip|watchlist)\b", re.IGNORECASE)
 
 
 def handle_message(msg, update_id, albums: AlbumBuffer, now):
@@ -378,7 +413,7 @@ def flush_albums(albums: AlbumBuffer, now):
 
 
 def main():
-    print("Bot @Mifx_telebot aktif (mode evaluasi 1H bias + 15M entry, scoring), menunggu album chart...")
+    print("Bot @Mifx_telebot aktif (v1.1: 1H bias + 15M entry, scoring, WATCHLIST, garis hutang), menunggu album chart...")
     offset = None
     albums = AlbumBuffer()
     while True:
